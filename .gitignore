@@ -1,0 +1,15 @@
+node_modules/
+tmp/
+release/
+
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+
+# 只发布最终品牌素材，排除设计过程文件。
+assets/branding/*
+!assets/branding/qingjian-v2-final-1024.png
+!assets/branding/qingjian-v2-avatar-512.png

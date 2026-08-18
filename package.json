@@ -1,0 +1,11 @@
+{
+  "name": "beacon-stack-three-kingdoms",
+  "version": "0.5.13",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build:douyin": "node tools/build_douyin_data.mjs",
+    "serve": "python -m http.server 4174"
+  }
+}

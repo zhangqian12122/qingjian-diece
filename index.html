@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#201813" />
+  <title>青简叠策</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main id="app">
+    <section id="start-screen" class="start-screen">
+      <div class="start-cloud cloud-a"></div><div class="start-cloud cloud-b"></div>
+      <div class="title-seal">策</div>
+      <button id="start-sound-btn" class="start-sound-btn" aria-label="关闭音效">音效 开</button>
+      <p class="kicker">三国 · 卡牌经营</p>
+      <h1>青简叠策</h1>
+      <p class="start-copy">拖动卡牌，或依次点选多叠卡<br />采集、合成、破阵、解锁典故</p>
+      <div class="start-stack" aria-hidden="true">
+        <div class="demo-card demo-3"><i>马</i><b>赤兔马</b></div>
+        <div class="demo-card demo-2"><i>关</i><b>关羽</b></div>
+        <div class="demo-card demo-1"><i>桃</i><b>桃园</b></div>
+      </div>
+      <div id="campaign-select" class="chapter-select" aria-label="选择人物列传"></div>
+      <div id="timeline-preview" class="timeline-preview" aria-label="当前列传时间线">
+        <span>桃园结义</span><i>→</i><span>温酒斩华雄</span><i>→</i><span>曹公赠马</span><i>→</i><span>白马斩颜良</span>
+      </div>
+      <button id="start-btn" class="primary-btn">揭榜入局</button>
+      <button id="resume-btn" class="resume-btn hidden">继续上次典故</button>
+      <p class="best-line">已通关 <strong id="completed-count">0</strong>/6 部 · 已解锁 <strong id="best-moon">1</strong> 部</p>
+      <div id="all-complete-badge" class="all-complete-badge hidden"><i>鉴</i><span><b>青简全鉴</b>六传皆通 · 可自由重温</span></div>
+    </section>
+
+    <section id="game-screen" class="game-screen hidden">
+      <header class="topbar">
+        <div class="moon-badge"><span>第</span><strong id="moon">1</strong><span>月</span></div>
+        <div class="moon-clock"><i id="moon-progress"></i></div>
+        <div class="resources"><span title="铜钱">◉ <b id="coins">4</b></span><span title="军粮">粮 <b id="food-count">1</b></span><span title="主将士气">义 <b id="hero-health">3</b></span></div>
+        <button id="sound-btn" class="small-btn sound-btn" aria-label="关闭音效">♫</button>
+        <button id="help-btn" class="small-btn help-btn" aria-label="查看玩法教学">?</button>
+        <button id="pause-btn" class="small-btn" aria-label="暂停游戏">Ⅱ</button>
+      </header>
+
+      <aside id="quest" class="quest">
+        <span id="chapter-label">第一回 · 桃园结义</span><strong id="quest-text">让刘关张在桃园相聚</strong>
+        <em id="threat-status" class="threat-status hidden" aria-live="polite"></em>
+        <div id="timeline-track" class="timeline-track"><i class="active"></i></div>
+      </aside>
+
+      <div id="board" class="board" aria-label="卡牌桌面">
+        <div class="board-mark">乱世<br>方寸间</div>
+        <div id="cards-layer" class="cards-layer"></div>
+        <div id="hint" class="hint" role="status" aria-live="polite"></div>
+        <div id="save-status" class="save-status" role="status">军记已存</div>
+      </div>
+
+      <footer class="bottombar">
+        <div id="sell-zone" class="sell-zone"><span>售</span><b>拖到这里换铜钱</b></div>
+        <button id="pack-btn" class="pack-btn"><small>行军物资</small><strong>开包</strong><em>◉ 2</em></button>
+        <button id="recipes-btn" class="recipes-btn"><span>卷</span>配方</button>
+      </footer>
+    </section>
+
+    <section id="recipes-panel" class="modal hidden">
+      <div class="paper-panel">
+        <button id="recipes-close" class="close-btn" aria-label="关闭配方">×</button>
+        <p class="kicker">军师手札</p><h2>叠放配方</h2>
+        <div class="recipe-tabs" role="group" aria-label="配方查看范围">
+          <button id="recipes-current" class="active" aria-pressed="true">当前幕</button>
+          <button id="recipes-all" aria-pressed="false">全篇手札</button>
+        </div>
+        <div id="recipe-list"></div>
+        <p class="paper-tip">可拖动叠卡，也可先点一叠、再点另一叠。典故组合会改变人物卡并开启新事件；每幕计时结束时，所有人物各消耗一份军粮。</p>
+      </div>
+    </section>
+
+    <section id="story-panel" class="modal hidden" aria-live="polite">
+      <div class="paper-panel story-panel">
+        <div class="story-heading">
+          <div id="story-hero" class="story-hero">关</div>
+          <div><p id="story-meta" class="story-meta">关羽列传 · 第一幕</p><strong id="story-subtitle" class="story-subtitle">聚义 · 屯粮 · 筑寨</strong></div>
+        </div>
+        <div id="story-progress" class="story-progress" aria-label="列传进度"></div>
+        <p class="kicker">典故解锁</p>
+        <h2 id="story-title">桃园结义</h2><p id="story-copy" class="story-copy"></p>
+        <button id="story-close" class="primary-btn">收入军记</button>
+      </div>
+    </section>
+
+    <section id="tutorial-panel" class="modal hidden" aria-label="玩法教学">
+      <div class="paper-panel tutorial-panel">
+        <button id="tutorial-close" class="close-btn" aria-label="关闭教学">×</button>
+        <p class="kicker">军师入门</p><h2>三步平定乱世</h2>
+        <div class="tutorial-steps">
+          <div><i>壹</i><span><b>叠卡合成</b>拖动一叠到另一叠；手机也可依次点选两叠。</span></div>
+          <div><i>贰</i><span><b>看当前军令</b>顶部目标会随进度变化，完整配方可随时打开手札。</span></div>
+          <div><i>叁</i><span><b>守粮推进</b>乱军会抢散放军粮；完成典故后自动存入军记。</span></div>
+        </div>
+        <button id="tutorial-go" class="primary-btn">明白，开始布阵</button>
+      </div>
+    </section>
+
+    <section id="result-screen" class="modal hidden" aria-live="assertive">
+      <div class="result-panel">
+        <div id="result-seal" class="result-seal">胜</div>
+        <p class="kicker">本局战报</p><h2 id="result-title">白马解围</h2>
+        <p id="result-copy">颜良授首，关云长威震军中。</p>
+        <div class="result-grid"><div><span>坚持</span><b id="result-moon">1月</b></div><div><span>发现</span><b id="result-cards">0种</b></div></div>
+        <div class="result-actions">
+          <button id="restart-btn" class="primary-btn">从本幕重整</button>
+          <button id="retry-btn" class="secondary-btn">返回人物列传</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="pause-cover" class="pause-cover hidden">
+      <strong>已暂停</strong><span>军记会保留当前牌局</span>
+      <div class="pause-actions">
+        <button id="continue-btn" class="primary-btn">继续布阵</button>
+        <button id="restart-chapter-btn" class="secondary-btn">重整本幕</button>
+        <button id="save-exit-btn" class="secondary-btn">保存并返回列传</button>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js?v=0.5.13"></script>
+</body>
+</html>

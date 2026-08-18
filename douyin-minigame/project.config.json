@@ -1,0 +1,13 @@
+{
+  "appid": "",
+  "projectname": "qingjian-diece",
+  "projectType": "game",
+  "description": "青简叠策：三国典故卡牌堆叠策略游戏",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true
+  }
+}

@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CHAPTERS, CAMPAIGNS, detectRecipe, foodNeeded, canAffordPack, transitionKeeps, unlockedAfterCampaign, normalizeCompletedCampaigns, allCampaignsCompleted, normalizeSavedTask, canSpawnRaid, isRaidableGrain } from "../src/stacklands-game.js";
+import { SOUND_PATTERNS } from "../src/audio.js";
+
+const kind = (cards,chapter=1) => detectRecipe(cards,chapter)?.kind;
+const output = (cards,chapter=1) => detectRecipe(cards,chapter)?.output;
+
+test("六部人物列传共三十九段典故",()=>{
+  assert.equal(Object.keys(CHAPTERS).length,39);
+  assert.deepEqual(CAMPAIGNS.map(item=>[item.id,item.start,item.end]),[["guan",1,9],["zhuge",10,20],["cao",21,24],["zhao",25,29],["lvbu",30,34],["sima",35,39]]);
+});
+test("完成一部列传才解锁下一人物",()=>{
+  assert.equal(unlockedAfterCampaign(1,"guan",false),1);
+  assert.equal(unlockedAfterCampaign(1,"guan",true),2);
+  assert.equal(unlockedAfterCampaign(2,"zhuge",true),3);
+  assert.equal(unlockedAfterCampaign(3,"cao",true),4);
+  assert.equal(unlockedAfterCampaign(4,"zhao",true),5);
+  assert.equal(unlockedAfterCampaign(5,"lvbu",true),6);
+  assert.equal(unlockedAfterCampaign(6,"sima",true),6);
+});
+test("旧存档可迁移人物列传完成记录",()=>{
+  assert.deepEqual(normalizeCompletedCampaigns(undefined,1),[]);
+  assert.deepEqual(normalizeCompletedCampaigns(undefined,6),["guan","zhuge","cao","zhao","lvbu"]);
+  assert.deepEqual(normalizeCompletedCampaigns(["guan","guan","bad","sima"],6),["guan","sima"]);
+});
+test("六部列传全部完成才触发青简终卷",()=>{
+  assert.equal(allCampaignsCompleted(["guan","zhuge","cao","zhao","lvbu"]),false);
+  assert.equal(allCampaignsCompleted(CAMPAIGNS.map(campaign=>campaign.id)),true);
+});
+test("关键玩家动作均有轻量音效模式",()=>{
+  assert.deepEqual(Object.keys(SOUND_PATTERNS),["select","craft","success","story","warning","pack","defeat"]);
+  for (const notes of Object.values(SOUND_PATTERNS)) assert.ok(notes.every(note=>note[0]>0&&note[1]>0&&note[3]<=.05));
+});
+test("加工中的军记任务可安全恢复",()=>{
+  assert.equal(normalizeSavedTask(null),null);
+  assert.equal(normalizeSavedTask({kind:"bad",duration:10,label:"x"}),null);
+  assert.deepEqual(normalizeSavedTask({kind:"transform",duration:1200,elapsed:1600,label:"温酒",consume:["grain","water",3]}),{kind:"transform",duration:1200,elapsed:1200,label:"温酒",consume:["grain","water"]});
+});
+test("第一回：桃园结义",()=>assert.equal(kind(["liubei","guanyu","zhangfei","peachgarden"]),"oath"));
+test("通用采集：木石粮水铁",()=>{
+  assert.equal(output(["liubei","forest"]),"wood"); assert.equal(output(["zhangfei","quarry"]),"stone");
+  assert.equal(output(["guanyu","field"]),"grain"); assert.equal(output(["guanyu","well"]),"water"); assert.equal(output(["guanyu","ironmine"]),"iron");
+});
+test("第一回：人物加木石筑营",()=>assert.equal(output(["liubei","wood","stone"]),"camp"));
+test("第二回：木铁为关羽铸刀",()=>assert.equal(output(["guanyu","wood","iron"],2),"guanyu_armed"));
+test("第二回：军粮清水温酒",()=>assert.equal(output(["grain","water"],2),"wine"));
+test("第二回：持刀关羽温酒请战",()=>assert.equal(output(["guanyu_armed","wine"],2),"guanyu_warm"));
+test("第二回：温酒斩华雄",()=>assert.equal(kind(["guanyu_warm","huaxiong"],2),"victory"));
+test("第三月：曹操与关羽触发赠马",()=>assert.equal(kind(["caocao","guanyu_warm"],3),"gift"));
+test("第三月：温酒关羽与赤兔合成千里单骑",()=>assert.equal(output(["guanyu_warm","redhare"],3),"guanyu_mounted"));
+test("第四月：先破斥候再斩颜良",()=>{
+  assert.equal(detectRecipe(["guanyu_mounted","yanliang"],4),null);
+  assert.equal(output(["guanyu_mounted","scout"],4),"guanyu_charge");
+  assert.equal(kind(["guanyu_charge","yanliang"],4),"victory");
+});
+test("第五月：挂印封金",()=>assert.equal(output(["caocao","guanyu_mounted","gold","seal"],5),"guanyu_departed"));
+test("第六月：备辎重并过五关",()=>{
+  assert.equal(output(["camp","grain","grain"],6),"provisions");
+  assert.equal(output(["guanyu_departed","provisions","gate"],6),"guanyu_passed");
+});
+test("第七月：造舟后单刀赴会",()=>{
+  assert.equal(output(["wood","wood","water"],7),"boat");
+  assert.equal(output(["guanyu_passed","boat","lusu"],7),"guanyu_diplomat");
+});
+test("第八月：筑寨蓄水并水淹七军",()=>{
+  assert.equal(detectRecipe(["guanyu_diplomat","wood","stone"],8),null);
+  assert.equal(output(["guanyu_diplomat","wood","stone","river"],8),"guanyu_flood");
+  assert.equal(output(["guanyu_flood","rain","yujin"],8),"guanyu_wounded");
+});
+test("第九月：制药后刮骨疗毒",()=>{
+  assert.equal(output(["herb","water"],9),"medicine");
+  assert.equal(output(["guanyu_wounded","huatuo","medicine"],9),"guanyu_healed");
+});
+test("人物可以击退袭粮小兵",()=>assert.equal(kind(["zhangfei","raider"],6),"battle"));
+test("乱军有剧情门槛且同时最多两名",()=>{
+  assert.equal(canSpawnRaid(2,["guanyu"],0),false);
+  assert.equal(canSpawnRaid(2,["guanyu_armed"],0),false);
+  assert.equal(canSpawnRaid(2,["guanyu_warm"],0),true);
+  assert.equal(canSpawnRaid(2,["guanyu_warm"],1),false);
+  assert.equal(canSpawnRaid(6,["guanyu_departed"],1),true);
+  assert.equal(canSpawnRaid(6,["guanyu_departed"],2),false);
+});
+test("乱军只抢松散军粮，不破坏选中、叠放或加工中的补给",()=>{
+  assert.equal(isRaidableGrain("grain",1,false,false),true);
+  assert.equal(isRaidableGrain("grain",2,false,false),false);
+  assert.equal(isRaidableGrain("grain",1,true,false),false);
+  assert.equal(isRaidableGrain("grain",1,false,true),false);
+});
+test("诸葛亮篇前半：三顾、博望、群儒、借箭、东风、赤壁",()=>{
+  assert.equal(output(["liubei","zhuge","thatched"],10),"zhuge_advisor");
+  assert.equal(output(["wood","oil"],11),"firetrap");
+  assert.equal(output(["zhuge_advisor","firetrap","bowang","xiahoudun"],11),"zhuge_bowang");
+  assert.equal(detectRecipe(["zhuge_bowang","scholars","lusu"],12),null);
+  assert.equal(output(["lusu","wood"],12),"alliance_scroll");
+  assert.equal(output(["zhuge_bowang","scholars","alliance_scroll"],12),"zhuge_debate");
+  assert.equal(output(["zhuge_debate","boat","fog","arrowfleet"],13),"zhuge_arrows");
+  assert.equal(output(["water","stars"],14),"wind_token");
+  assert.equal(output(["zhuge_arrows","altar","wind_token"],14),"zhuge_wind");
+  assert.equal(output(["boat","wood","wine"],15),"fireboat");
+  assert.equal(output(["zhuge_wind","fireboat","caofleet"],15),"zhuge_redcliffs");
+});
+test("诸葛亮篇后半：周瑜、孟获、空城、木牛流马、五丈原",()=>{
+  assert.equal(output(["wood","jingzhou"],16),"stratagem");
+  assert.equal(output(["zhuge_redcliffs","zhouyu","stratagem"],16),"zhuge_zhouyu");
+  assert.equal(output(["grain","southern_camp"],17),"southern_supply");
+  assert.equal(output(["zhuge_zhouyu","menghuo","southern_supply"],17),"zhuge_nanzhong");
+  assert.equal(output(["wood","emptycity"],18),"qin_table");
+  assert.equal(output(["zhuge_nanzhong","qin_table","simayi"],18),"zhuge_empty");
+  assert.equal(output(["wood","wood","iron"],19),"woodenox");
+  assert.equal(output(["zhuge_empty","woodenox"],19),"zhuge_legacy");
+  assert.equal(output(["grain","commandstar"],20),"star_rite");
+  assert.equal(kind(["zhuge_legacy","wuzhang","star_rite","simayi_camp"],20),"victory");
+});
+test("曹操篇四段典故可完整推进",()=>{
+  assert.equal(output(["grain","water"],21),"wine");
+  assert.equal(output(["caocao","liubei_guest","plum","wine"],21),"caocao_insight");
+  assert.equal(output(["water","plumgrove"],22),"plum_order");
+  assert.equal(output(["caocao_insight","thirsty_army","plum_order"],22),"caocao_march");
+  assert.equal(output(["wood","oil"],23),"torch");
+  assert.equal(output(["caocao_march","torch","wuchao","yuanshao"],23),"caocao_guandu");
+  assert.equal(output(["grain","water"],24),"wine");
+  assert.equal(output(["wine","guanyu_guard"],24),"old_favor");
+  assert.equal(kind(["caocao_guandu","huarong","old_favor"],24),"victory");
+});
+test("九段典故不能再用开场剧情牌一次叠完",()=>{
+  const oldShortcuts = [
+    [4,["guanyu_mounted","yanliang"]],
+    [12,["zhuge_bowang","scholars","lusu"]],
+    [14,["zhuge_arrows","altar","stars"]],
+    [16,["zhuge_redcliffs","zhouyu","jingzhou"]],
+    [17,["zhuge_zhouyu","menghuo","southern_camp"]],
+    [18,["zhuge_nanzhong","emptycity","simayi"]],
+    [20,["zhuge_legacy","wuzhang","commandstar","simayi_camp"]],
+    [22,["caocao_insight","thirsty_army","plumgrove"]],
+    [24,["caocao_guandu","huarong","guanyu_guard"]]
+  ];
+  for (const [chapter,cards] of oldShortcuts) assert.equal(detectRecipe(cards,chapter),null);
+  assert.equal(canSpawnRaid(17,["zhuge_zhouyu","grain"],0),true);
+});
+test("赵云列传五幕均为两阶段合成",()=>{
+  assert.equal(output(["wood","changban"],25),"rescue_route");
+  assert.equal(output(["zhaoyun","rescue_route","adou","caojun_cavalry"],25),"zhaoyun_rescued");
+  assert.equal(output(["wood","wood","water"],26),"boat");
+  assert.equal(output(["zhaoyun_rescued","boat","river","sunlady"],26),"zhaoyun_river");
+  assert.equal(output(["wood","hanriver"],27),"camp_banner");
+  assert.equal(output(["zhaoyun_river","camp_banner","han_caoarmy"],27),"zhaoyun_bold");
+  assert.equal(output(["zhaofan","gold"],28),"marriage_offer");
+  assert.equal(output(["zhaoyun_bold","guiyang","marriage_offer"],28),"zhaoyun_upright");
+  assert.equal(output(["wood","iron"],29),"spear");
+  assert.equal(kind(["zhaoyun_upright","spear","hande"],29),"victory");
+});
+test("吕布列传五幕均为两阶段合成",()=>{
+  assert.equal(output(["wood","iron"],30),"halberd");
+  assert.equal(output(["lvbu","halberd","redhare"],30),"lvbu_flying");
+  assert.equal(output(["liubei","guanyu","zhangfei"],31),"three_heroes");
+  assert.equal(output(["lvbu_flying","hulao","three_heroes"],31),"lvbu_hulao");
+  assert.equal(output(["wood","iron"],32),"halberd");
+  assert.equal(output(["lvbu_hulao","halberd","yuanmen","jiling"],32),"lvbu_archer");
+  assert.equal(output(["wood","oil"],33),"puyang_ambush");
+  assert.equal(output(["lvbu_archer","puyang_ambush","puyang","caocao_enemy"],33),"lvbu_puyang");
+  assert.equal(output(["water","xiapi"],34),"flood_order");
+  assert.equal(kind(["lvbu_puyang","flood_order","caocao_judge"],34),"victory");
+});
+test("司马懿列传五幕均为两阶段合成",()=>{
+  assert.equal(output(["water","court_scroll"],35),"hidden_talent");
+  assert.equal(output(["simayi_young","caocao_lord","hidden_talent"],35),"simayi_counselor");
+  assert.equal(output(["grain","march_map"],36),"rapid_order");
+  assert.equal(output(["simayi_counselor","rapid_order","mengda_rebel"],36),"simayi_march");
+  assert.equal(output(["scout","emptycity"],37),"scout_report");
+  assert.equal(output(["simayi_march","scout_report","zhuge_empty_enemy"],37),"simayi_cautious");
+  assert.equal(output(["grain","simayi_camp"],38),"endurance_camp");
+  assert.equal(output(["simayi_cautious","endurance_camp","wuhou_shadow"],38),"simayi_wuzhang");
+  assert.equal(output(["wood","seal"],39),"luoyang_token");
+  assert.equal(kind(["simayi_wuzhang","luoyang_token","caoshuang"],39),"victory");
+});
+test("转场保留粮草物资，只清剧情人物与临时卡",()=>{
+  for (const type of ["grain","wood","stone","water","iron","herb","camp"]) assert.equal(transitionKeeps(type,12),true);
+  for (const type of ["huaxiong","yanliang","thatched","scholars"]) assert.equal(transitionKeeps(type,12),false);
+  assert.equal(transitionKeeps("zhuge_bowang",12),true);
+});
+test("后续典故不能在前置月份提前触发",()=>{
+  assert.equal(detectRecipe(["guanyu_warm","huaxiong"],1),null);
+  assert.equal(detectRecipe(["caocao","guanyu_warm"],2),null);
+  assert.equal(detectRecipe(["guanyu_mounted","yanliang"],3),null);
+});
+test("月末军粮与开包经济",()=>{assert.equal(foodNeeded(["liubei","guanyu_warm","grain"]),2);assert.equal(canAffordPack(1),false);assert.equal(canAffordPack(2),true)});
